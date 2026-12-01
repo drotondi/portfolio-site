@@ -1,7 +1,7 @@
-import { areaChart, returnsHistogram, donut } from '../charts.js';
-import { money, pct, tone, moneyCompact, monthLabel } from '../format.js';
-import { cumulativeSeries, flowsYtd, group, itd, monthAxis, monthResult, periodsInAxis, prevMonth, priceChanges, ytd } from '../metrics.js';
-import { allocList, positionsTable } from '../table.js';
+import { areaChart, returnsHistogram, donut } from '../charts.js?v=202612012059';
+import { money, pct, tone, moneyCompact, monthLabel } from '../format.js?v=202612012059';
+import { cumulativeSeries, flowsYtd, group, itd, monthAxis, monthResult, periodsInAxis, prevMonth, priceChanges, ytd } from '../metrics.js?v=202612012059';
+import { allocList, positionsTable } from '../table.js?v=202612012059';
 
 const RANGES = { '3M': 3, '6M': 6, YTD: 'ytd', '1A': 12, Todo: 0 };
 

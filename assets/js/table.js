@@ -1,6 +1,6 @@
 // Tabla de posiciones: ordenable, con buscador y (opcional) agrupada por cuenta con filas colapsables.
-import { money, num, pct, sharePct, tone, esc } from './format.js';
-import { CLASS_META } from './metrics.js';
+import { money, num, pct, sharePct, tone, esc } from './format.js?v=202612012059';
+import { CLASS_META } from './metrics.js?v=202612012059';
 
 // En pantallas chicas las columnas .opt se ocultan: los colspan tienen que contar solo las visibles
 const NARROW = window.matchMedia('screen and (max-width: 960px)');

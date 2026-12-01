@@ -17,7 +17,7 @@ en el navegador; nada se envía a ningún servidor.
 Los períodos son los cortes que se cargaron: si se saltea un mes, el siguiente se compara contra el último disponible.
 
 ## Controles
-- **☀ / ☾** — modo claro / oscuro (se recuerda en el navegador).
+- **☀ / ☾** — modo claro / oscuro. Claro por defecto; la elección se recuerda en cada navegador.
 - **↻ Consolidar ahora** — dispara la GitHub Action del repo de datos, muestra el avance y recarga el dashboard
   cuando el sitio publica los datos nuevos. La primera vez pide un *fine-grained token* con permiso
   **Actions: Read and write** solo sobre el repo de datos; queda guardado en ese navegador, cifrado con la contraseña
@@ -29,3 +29,8 @@ HTML + CSS + JavaScript (módulos ES), sin build. Gráficos con
 [Apache ECharts](https://echarts.apache.org) (Apache-2.0), incluidos en `assets/vendor/`.
 
 Local: `python3 -m http.server` y abrir http://localhost:8000.
+
+## Publicar cambios de código
+Antes de cada commit que toque `index.html` o `assets/`, correr `python3 tools/set-version.py`.
+Pone la misma marca `?v=` en todas las referencias a CSS/JS: así un navegador nunca mezcla el HTML
+nuevo con CSS/JS viejos de su caché (GitHub Pages cachea ~10 min).

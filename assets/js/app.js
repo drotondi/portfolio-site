@@ -1,11 +1,11 @@
-import { loadData, fetchFingerprint, currentFingerprint } from './crypto.js';
-import { esc, monthLabel } from './format.js';
-import { setTheme, syncThemeColor } from './theme.js';
-import { forgetToken, loadToken, runConsolidation, saveToken } from './consolidate.js';
-import * as dashboard from './views/dashboard.js';
-import * as accounts from './views/accounts.js';
-import * as report from './views/report.js';
-import * as aportes from './views/aportes.js';
+import { loadData, fetchFingerprint, currentFingerprint } from './crypto.js?v=202612012059';
+import { esc, monthLabel } from './format.js?v=202612012059';
+import { setTheme, syncThemeColor } from './theme.js?v=202612012059';
+import { forgetToken, loadToken, runConsolidation, saveToken } from './consolidate.js?v=202612012059';
+import * as dashboard from './views/dashboard.js?v=202612012059';
+import * as accounts from './views/accounts.js?v=202612012059';
+import * as report from './views/report.js?v=202612012059';
+import * as aportes from './views/aportes.js?v=202612012059';
 
 const VIEWS = { resumen: dashboard, cuentas: accounts, reporte: report, aportes };
 const KEY = 'portfolio.pw';

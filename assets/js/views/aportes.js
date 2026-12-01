@@ -1,8 +1,8 @@
 // Aportes: cuánto capital se inyectó, cuándo y en qué cuenta.
-import { contributionsChart } from '../charts.js';
-import { esc, money, monthLabel, sharePct } from '../format.js';
-import { seriesHex } from '../metrics.js';
-import { allocList } from '../table.js';
+import { contributionsChart } from '../charts.js?v=202612012059';
+import { esc, money, monthLabel, sharePct } from '../format.js?v=202612012059';
+import { seriesHex } from '../metrics.js?v=202612012059';
+import { allocList } from '../table.js?v=202612012059';
 
 const ESTADO = {
   en_rendimiento: ['En rendimiento', '', 'Entra en el cálculo del rendimiento del período'],

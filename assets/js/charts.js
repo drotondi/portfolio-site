@@ -1,6 +1,6 @@
 // Envoltorios de gráficos: Lightweight Charts (series temporales) y ECharts (donut).
-import { money, pct, moneyCompact } from './format.js';
-import { chartTheme, hexAlpha } from './theme.js';
+import { money, pct, moneyCompact } from './format.js?v=202612012059';
+import { chartTheme, hexAlpha } from './theme.js?v=202612012059';
 
 const LWC = window.LightweightCharts;
 let BASE, T;

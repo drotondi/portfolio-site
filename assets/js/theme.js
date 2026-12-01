@@ -34,5 +34,5 @@ export function setTheme(t) {
 
 /** Color de la barra de estado del iPhone / navegador móvil según el tema */
 export function syncThemeColor() {
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', cssVar('--panel') || '#1e222d');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', cssVar('--panel') || '#ffffff');
 }
