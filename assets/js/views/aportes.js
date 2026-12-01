@@ -89,11 +89,11 @@ export function render(view, { data, ccy, ui }) {
     </section>
 
     <section class="panel"><div class="panel-head"><span class="panel-title">Detalle</span><span class="muted">${list.length} movimientos</span></div>
-      <div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Cuenta</th><th>Detalle</th><th class="n">Monto</th><th class="n">Equivalente ${ccy.toUpperCase()}</th><th class="n">MEP</th><th>Estado</th></tr></thead>
+      <div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Cuenta</th><th class="opt">Detalle</th><th class="n opt">Monto</th><th class="n">${ccy.toUpperCase()}</th><th class="n opt">MEP</th><th>Estado</th></tr></thead>
       <tbody>${[...list].reverse().map((f) => { const [lbl, cls, tip] = ESTADO[f.estado] || ESTADO.en_rendimiento; return `<tr>
-        <td>${fmtDate(f.fecha)}</td><td><span class="cls-dot" style="background:${accColor(f.cuenta)}"></span>${esc(accName(f.cuenta))}</td><td class="muted">${esc(f.nota)}</td>
-        <td class="n">${f.monto.toLocaleString('es-AR')} <span class="muted">${esc(f.moneda)}</span></td><td class="n">${money(f[ccy], ccy, { sign: f[ccy] < 0 })}</td>
-        <td class="n muted">${f.moneda === 'ARS' && f.usd ? Math.round(f.ars / f.usd).toLocaleString('es-AR') : '—'}</td>
+        <td>${fmtDate(f.fecha)}</td><td><span class="cls-dot" style="background:${accColor(f.cuenta)}"></span>${esc(accName(f.cuenta))}</td><td class="muted opt">${esc(f.nota)}</td>
+        <td class="n opt">${f.monto.toLocaleString('es-AR')} <span class="muted">${esc(f.moneda)}</span></td><td class="n">${money(f[ccy], ccy, { sign: f[ccy] < 0 })}</td>
+        <td class="n muted opt">${f.moneda === 'ARS' && f.usd ? Math.round(f.ars / f.usd).toLocaleString('es-AR') : '—'}</td>
         <td><span class="badge ${cls}" title="${esc(tip)}">${lbl}</span></td></tr>`; }).join('')}</tbody></table></div>
       <p class="muted" style="font-size:12px;margin:10px 0 0">Los aportes <b>en saldo inicial</b> son anteriores al primer extracto de su cuenta: ya están dentro de ese saldo y no se cuentan otra vez en el rendimiento. Equivalentes al dólar MEP de la fecha de cada aporte.</p>
     </section>`;

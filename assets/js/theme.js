@@ -29,4 +29,10 @@ export function hexAlpha(hex, a) {
 export function setTheme(t) {
   document.documentElement.dataset.theme = t;
   localStorage.setItem('portfolio.theme', t);
+  syncThemeColor();
+}
+
+/** Color de la barra de estado del iPhone / navegador móvil según el tema */
+export function syncThemeColor() {
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', cssVar('--panel') || '#1e222d');
 }

@@ -2,6 +2,9 @@
 import { money, num, pct, sharePct, tone, esc } from './format.js';
 import { CLASS_META } from './metrics.js';
 
+// En pantallas chicas las columnas .opt se ocultan: los colspan tienen que contar solo las visibles
+const NARROW = window.matchMedia('screen and (max-width: 960px)');
+
 /**
  * opts.grouped   agrupa por cuenta (filas de cabecera clickeables)
  * opts.open      Set con las cuentas abiertas (se conserva entre renders); vacío = todo colapsado
@@ -12,8 +15,8 @@ export function positionsTable(el, { data, positions, ccy, changes, search = tru
   const total = positions.reduce((s, p) => s + p[ccy], 0) || 1;
   const rows = positions.map((p) => ({ ...p, acc: accName[p.a] ?? p.a, share: p[ccy] / total, chg: changes.get(`${p.a}|${p.t}`) ?? null }));
   const cols = [
-    { k: 't', label: 'Activo' }, ...(grouped ? [] : [{ k: 'acc', label: 'Cuenta' }]), { k: 'c', label: 'Clase' },
-    { k: 'q', label: 'Cantidad', n: 1 }, { k: 'p', label: 'Precio', n: 1 }, { k: 'chg', label: 'Var. período', n: 1 },
+    { k: 't', label: 'Activo' }, ...(grouped ? [] : [{ k: 'acc', label: 'Cuenta', opt: 1 }]), { k: 'c', label: 'Clase', opt: 1 },
+    { k: 'q', label: 'Cantidad', n: 1, opt: 1 }, { k: 'p', label: 'Precio', n: 1, opt: 1 }, { k: 'chg', label: 'Var.', n: 1 },
     { k: ccy, label: `Valor ${ccy.toUpperCase()}`, n: 1 }, { k: 'share', label: '% cartera', n: 1 },
   ];
   let sortKey = ccy, asc = false, q = '';
@@ -23,7 +26,7 @@ export function positionsTable(el, { data, positions, ccy, changes, search = tru
   el.innerHTML = `${search ? `<div class="panel-head"><span class="panel-title">${title}</span><span class="muted pos-count"></span><span class="spacer"></span>
       ${grouped ? '<div class="table-tools no-print"><button class="link-btn" data-all="open">Expandir todo</button><button class="link-btn" data-all="close">Colapsar todo</button></div>' : ''}
       <input type="search" placeholder="Buscar activo o cuenta…" class="pos-search"></div>` : ''}
-    <div class="table-wrap"><table><thead><tr>${cols.map((c) => `<th class="sortable ${c.n ? 'n' : ''}" data-k="${c.k}">${c.label}</th>`).join('')}</tr></thead><tbody></tbody><tfoot></tfoot></table></div>`;
+    <div class="table-wrap"><table><thead><tr>${cols.map((c) => `<th class="sortable ${c.n ? 'n' : ''} ${c.opt ? 'opt' : ''}" data-k="${c.k}">${c.label}</th>`).join('')}</tr></thead><tbody></tbody><tfoot></tfoot></table></div>`;
   const tbody = el.querySelector('tbody'), tfoot = el.querySelector('tfoot');
 
   const cmp = (a, b) => {
@@ -34,11 +37,11 @@ export function positionsTable(el, { data, positions, ccy, changes, search = tru
   const rowHtml = (r, child) => {
     const cm = meta[r.c];
     return `<tr class="${child ? 'child' : ''}">
-      <td><span class="ticker">${esc(r.t)}</span><span class="sub">${esc(r.n)}</span></td>
-      ${grouped ? '' : `<td>${esc(r.acc)}</td>`}
-      <td><span class="cls-dot" style="background:${cm.hex}"></span>${cm.label}</td>
-      <td class="n">${r.c === 'cash' ? '—' : num(r.q)}</td>
-      <td class="n">${r.c === 'cash' ? '—' : `${num(r.p, 2)} <span class="muted">${esc(r.m)}</span>`}</td>
+      <td><span class="ticker">${esc(r.t)}</span><span class="sub">${esc(r.n)}</span>${grouped ? '' : `<span class="sub only-mobile">${esc(r.acc)}</span>`}</td>
+      ${grouped ? '' : `<td class="opt">${esc(r.acc)}</td>`}
+      <td class="opt"><span class="cls-dot" style="background:${cm.hex}"></span>${cm.label}</td>
+      <td class="n opt">${r.c === 'cash' ? '—' : num(r.q)}</td>
+      <td class="n opt">${r.c === 'cash' ? '—' : `${num(r.p, 2)} <span class="muted">${esc(r.m)}</span>`}</td>
       <td class="n ${tone(r.chg)}">${pct(r.chg, 1)}</td>
       <td class="n">${money(r[ccy], ccy)}</td>
       <td class="n">${sharePct(r.share)}</td></tr>`;
@@ -60,14 +63,15 @@ export function positionsTable(el, { data, positions, ccy, changes, search = tru
         const isOpen = term ? true : open.has(a);
         const r = accRet[a];
         return `<tr class="group ${isOpen ? 'open' : ''}" data-acc="${esc(a)}" tabindex="0" aria-expanded="${isOpen}">
-            <td colspan="4"><span class="chev">▸</span>${esc(accName[a] ?? a)}<span class="count">${items.length} ${items.length === 1 ? 'posición' : 'posiciones'}</span></td>
+            <td colspan="${NARROW.matches ? 1 : 4}" class="grp-name"><span class="chev">▸</span>${esc(accName[a] ?? a)}<span class="count">${items.length} ${items.length === 1 ? 'posición' : 'posiciones'}</span></td>
             <td class="n ${tone(r)}" title="Rendimiento de la cuenta en el período (TWR)">${r == null ? '' : pct(r, 1)}</td>
             <td class="n">${money(value, ccy)}</td><td class="n">${sharePct(value / total)}</td></tr>`
           + (isOpen ? items.map((x) => rowHtml(x, true)).join('') : '');
       }).join('') || `<tr><td colspan="${cols.length}" class="muted">Sin resultados</td></tr>`;
     }
     const sum = list.reduce((s, r) => s + r[ccy], 0);
-    tfoot.innerHTML = `<tr><td colspan="${cols.length - 2}">Total</td><td class="n">${money(sum, ccy)}</td><td class="n">${sharePct(sum / total)}</td></tr>`;
+    const visible = NARROW.matches ? cols.filter((c) => !c.opt).length : cols.length;
+    tfoot.innerHTML = `<tr><td colspan="${visible - 2}" class="grp-name">Total</td><td class="n">${money(sum, ccy)}</td><td class="n">${sharePct(sum / total)}</td></tr>`;
     el.querySelectorAll('th').forEach((th) => { th.classList.toggle('sorted', th.dataset.k === sortKey); th.classList.toggle('asc', th.dataset.k === sortKey && asc); });
     const cnt = el.querySelector('.pos-count');
     if (cnt) cnt.textContent = grouped ? `${new Set(list.map((r) => r.a)).size} cuentas · ${list.length} posiciones` : `${list.length} posiciones`;
@@ -84,6 +88,9 @@ export function positionsTable(el, { data, positions, ccy, changes, search = tru
     draw();
   }));
   el.querySelector('.pos-search')?.addEventListener('input', (e) => { q = e.target.value; draw(); });
+  // al rotar el teléfono o cambiar el ancho, recalcular los colspan (y soltar el listener si la tabla ya no está)
+  const onResize = () => (el.isConnected ? draw() : NARROW.removeEventListener('change', onResize));
+  NARROW.addEventListener('change', onResize);
   draw();
 }
 

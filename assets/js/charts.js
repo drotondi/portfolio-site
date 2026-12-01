@@ -123,7 +123,8 @@ export function returnsHistogram(el, periods, { axis = [] } = {}) {
 export function sparkline(el, points) {
   refreshTheme();
   const chart = LWC.createChart(el, {
-    ...BASE, rightPriceScale: { visible: false }, timeScale: { visible: false },
+    ...BASE, layout: { ...BASE.layout, attributionLogo: false }, // crédito en el pie de página
+    rightPriceScale: { visible: false }, timeScale: { visible: false },
     grid: { vertLines: { visible: false }, horzLines: { visible: false } },
     crosshair: { vertLine: { visible: false }, horzLine: { visible: false } },
   });

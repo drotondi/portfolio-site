@@ -1,6 +1,6 @@
 import { loadData, fetchFingerprint, currentFingerprint } from './crypto.js';
 import { esc, monthLabel } from './format.js';
-import { setTheme } from './theme.js';
+import { setTheme, syncThemeColor } from './theme.js';
 import { forgetToken, loadToken, runConsolidation, saveToken } from './consolidate.js';
 import * as dashboard from './views/dashboard.js';
 import * as accounts from './views/accounts.js';
@@ -28,7 +28,7 @@ function setData(data) {
   $('#month-select').innerHTML = data.months.map((m, i) => `<option value="${i}">${monthLabel(m.month)}</option>`).reverse().join('');
   $('#month-select').value = state.idx;
   const n = data.months.length;
-  $('#footer').textContent = `Datos actualizados ${new Date(data.generated_at).toLocaleString('es-AR')} · ${data.accounts.length} cuentas · ${n} ${n === 1 ? 'período' : 'períodos'}`;
+  $('#footer').innerHTML = `Datos actualizados ${new Date(data.generated_at).toLocaleString('es-AR')} · ${data.accounts.length} cuentas · ${n} ${n === 1 ? 'período' : 'períodos'}<br>Gráficos: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a> y Apache ECharts`;
 }
 
 function lock() {
@@ -184,5 +184,6 @@ async function consolidate() {
 }
 $('#consolidate-btn').addEventListener('click', consolidate);
 
+syncThemeColor();
 const saved = sessionStorage.getItem(KEY);
 if (saved) unlock(saved, true).catch(() => sessionStorage.removeItem(KEY));
