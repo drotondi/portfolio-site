@@ -18,8 +18,19 @@ export async function decryptEnvelope(env, password) {
   return JSON.parse(await new Response(stream).text());
 }
 
-export async function loadData(password) {
-  const res = await fetch('data/data.enc', { cache: 'no-store' });
+async function fetchEnvelope() {
+  const res = await fetch(`data/data.enc?t=${Date.now()}`, { cache: 'no-store' });
   if (!res.ok) throw new Error('No se encontraron datos publicados');
-  return decryptEnvelope(await res.json(), password);
+  return res.json();
+}
+
+/** Huella del archivo publicado (el IV cambia en cada consolidación): permite detectar datos nuevos sin descifrar */
+export let currentFingerprint = null;
+export const fetchFingerprint = async () => (await fetchEnvelope()).iv;
+
+export async function loadData(password) {
+  const env = await fetchEnvelope();
+  const data = await decryptEnvelope(env, password);
+  currentFingerprint = env.iv;
+  return data;
 }

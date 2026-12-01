@@ -1,6 +1,6 @@
 import { areaChart, returnsHistogram, donut } from '../charts.js';
 import { money, pct, tone, moneyCompact, monthLabel } from '../format.js';
-import { cumulativeSeries, flowsYtd, group, itd, monthResult, priceChanges, ytd } from '../metrics.js';
+import { cumulativeSeries, flowsYtd, group, itd, monthResult, prevMonth, priceChanges, rangeStart, ytd } from '../metrics.js';
 import { allocList, positionsTable } from '../table.js';
 
 const RANGES = { '3M': 3, '6M': 6, YTD: 'ytd', '1A': 12, Todo: 0 };
@@ -10,14 +10,16 @@ export function render(view, { data, idx, ccy, ui }) {
   const m = data.months[idx];
   const { result, v0 } = monthResult(data, idx, ccy);
   const retM = m.ret[ccy], retY = ytd(data, idx, ccy), retI = itd(data, idx, ccy);
-  ui.range ??= 'Todo'; ui.chartKind ??= 'valor'; ui.groupBy ??= 'clase';
+  ui.range ??= 'Todo'; ui.chartKind ??= 'valor'; ui.groupBy ??= 'clase'; ui.openGroups ??= new Set();
+  const prev = prevMonth(data, idx);
+  const vsPrev = prev ? `vs. ${monthLabel(prev.month, true)}` : 'primer período';
 
   view.innerHTML = `
     <section class="kpis">
       <div class="kpi kpi-hero"><span class="kpi-label">Patrimonio total · ${monthLabel(m.month)}</span>
         <span class="kpi-value">${money(m.total[ccy], ccy)}</span>
-        <span class="kpi-sub"><span class="pill ${tone(result)}">${money(result, ccy, { sign: true })} · ${pct(retM)}</span> <span class="muted">resultado del mes</span></span></div>
-      <div class="kpi"><span class="kpi-label">Rendimiento del mes</span><span class="kpi-value ${tone(retM)}">${pct(retM)}</span><span class="kpi-sub muted">TWR, neto de aportes</span></div>
+        <span class="kpi-sub"><span class="pill ${tone(result)}">${money(result, ccy, { sign: true })} · ${pct(retM)}</span> <span class="muted">resultado ${vsPrev}</span></span></div>
+      <div class="kpi"><span class="kpi-label">Rendimiento del período</span><span class="kpi-value ${tone(retM)}">${pct(retM)}</span><span class="kpi-sub muted">TWR ${vsPrev}</span></div>
       <div class="kpi"><span class="kpi-label">Rendimiento ${m.month.slice(0, 4)} (YTD)</span><span class="kpi-value ${tone(retY)}">${pct(retY)}</span><span class="kpi-sub muted">TWR encadenado</span></div>
       <div class="kpi"><span class="kpi-label">Desde el inicio</span><span class="kpi-value ${tone(retI)}">${pct(retI)}</span><span class="kpi-sub muted">desde ${monthLabel(data.months[0].month, true)}</span></div>
       <div class="kpi"><span class="kpi-label">Aportes netos ${m.month.slice(0, 4)}</span><span class="kpi-value">${moneyCompact(flowsYtd(data, idx, ccy), ccy)}</span><span class="kpi-sub muted">aportes − retiros</span></div>
@@ -55,10 +57,12 @@ export function render(view, { data, idx, ccy, ui }) {
   let disposeMain = null;
   const drawMain = () => {
     disposeMain?.();
-    const r = RANGES[ui.range];
-    let months = data.months.slice(0, idx + 1);
-    if (r === 'ytd') months = months.filter((x) => x.month.startsWith(m.month.slice(0, 4)));
-    else if (r) months = months.slice(-(r + 1));
+    // Rango por fecha (no por cantidad de puntos): los períodos pueden ser irregulares.
+    // Se incluye el último corte anterior al rango como base de comparación.
+    const from = rangeStart(m.cutoff, RANGES[ui.range]);
+    const all = data.months.slice(0, idx + 1);
+    const firstIn = all.findIndex((x) => x.cutoff >= from);
+    const months = all.slice(Math.max(0, (firstIn < 0 ? all.length - 1 : firstIn) - (RANGES[ui.range] ? 1 : 0)));
     const sub = { ...data, months };
     const el = view.querySelector('#main-chart');
     disposeMain = ui.chartKind === 'valor'
@@ -88,9 +92,10 @@ export function render(view, { data, idx, ccy, ui }) {
   const accName = Object.fromEntries(data.accounts.map((a) => [a.id, a.name]));
   const movers = m.positions.map((p) => ({ p, c: changes.get(`${p.a}|${p.t}`) })).filter((x) => x.c != null).sort((a, b) => b.c - a.c);
   const top = [...movers.slice(0, 3), ...movers.slice(-3).filter((x) => !movers.slice(0, 3).includes(x))];
-  view.querySelector('#movers').innerHTML = `<div class="panel-head"><span class="panel-title">Mayores variaciones de precio</span><span class="spacer"></span><span class="muted">vs. ${data.months[idx - 1] ? monthLabel(data.months[idx - 1].month, true) : '—'}</span></div>
-    ${top.length ? `<table><tbody>${top.map(({ p, c }) => `<tr><td><span class="ticker">${p.t}</span><span class="sub">${accName[p.a] ?? p.a}</span></td><td class="n">${money(p[ccy], ccy)}</td><td class="n"><span class="pill ${tone(c)}">${pct(c, 1)}</span></td></tr>`).join('')}</tbody></table>` : '<p class="muted">Se necesitan al menos dos meses de datos.</p>'}`;
+  view.querySelector('#movers').innerHTML = `<div class="panel-head"><span class="panel-title">Mayores variaciones de precio</span><span class="spacer"></span><span class="muted">${vsPrev}</span></div>
+    ${top.length ? `<table><tbody>${top.map(({ p, c }) => `<tr><td><span class="ticker">${p.t}</span><span class="sub">${accName[p.a] ?? p.a}</span></td><td class="n">${money(p[ccy], ccy)}</td><td class="n"><span class="pill ${tone(c)}">${pct(c, 1)}</span></td></tr>`).join('')}</tbody></table>` : '<p class="muted">Se necesitan al menos dos períodos cargados.</p>'}`;
 
-  positionsTable(view.querySelector('#positions'), { data, positions: m.positions, ccy, changes });
+  const accRet = Object.fromEntries(Object.entries(m.accounts).map(([id, s]) => [id, s[`ret_${ccy}`]]));
+  positionsTable(view.querySelector('#positions'), { data, positions: m.positions, ccy, changes, grouped: true, open: ui.openGroups, accRet, title: 'Posiciones por cuenta' });
   return cleanups;
 }

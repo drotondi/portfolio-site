@@ -9,9 +9,19 @@ en el navegador; nada se envía a ningún servidor.
 `data/data.enc` lo actualiza automáticamente una GitHub Action del repo privado de datos. No editar a mano.
 
 ## Vistas
-- **Resumen**: patrimonio, rendimiento TWR (mes / YTD / desde el inicio), evolución, asignación por clase / cuenta / moneda, posiciones.
+- **Resumen**: patrimonio, rendimiento TWR (período / YTD / desde el inicio), evolución, asignación por clase / cuenta / moneda,
+  posiciones **agrupadas por cuenta** (colapsadas; se abren con un clic, "Expandir todo", o buscando).
 - **Cuentas**: saldo y rendimiento por cuenta.
-- **Reporte mensual**: vista imprimible → *Descargar PDF* (A4).
+- **Reporte**: vista imprimible del período elegido → *Descargar PDF* (A4).
+
+Los períodos son los cortes que se cargaron: si se saltea un mes, el siguiente se compara contra el último disponible.
+
+## Controles
+- **☀ / ☾** — modo claro / oscuro (se recuerda en el navegador).
+- **↻ Consolidar ahora** — dispara la GitHub Action del repo de datos, muestra el avance y recarga el dashboard
+  cuando el sitio publica los datos nuevos. La primera vez pide un *fine-grained token* con permiso
+  **Actions: Read and write** solo sobre el repo de datos; queda guardado en ese navegador, cifrado con la contraseña
+  del dashboard. El nombre del repo de datos viaja dentro de `data.enc` (cifrado), no en este código.
 
 ## Stack
 HTML + CSS + JavaScript (módulos ES), sin build. Gráficos con

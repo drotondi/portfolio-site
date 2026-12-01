@@ -1,5 +1,7 @@
-import { loadData } from './crypto.js';
+import { loadData, fetchFingerprint, currentFingerprint } from './crypto.js';
 import { esc, monthLabel } from './format.js';
+import { setTheme } from './theme.js';
+import { forgetToken, loadToken, runConsolidation, saveToken } from './consolidate.js';
 import * as dashboard from './views/dashboard.js';
 import * as accounts from './views/accounts.js';
 import * as report from './views/report.js';
@@ -7,25 +9,31 @@ import * as report from './views/report.js';
 const VIEWS = { resumen: dashboard, cuentas: accounts, reporte: report };
 const KEY = 'portfolio.pw';
 const $ = (s) => document.querySelector(s);
-const state = { data: null, idx: 0, ccy: localStorage.getItem('portfolio.ccy') || 'usd', ui: {}, cleanups: [] };
+const state = { data: null, password: null, idx: 0, ccy: localStorage.getItem('portfolio.ccy') || 'usd', ui: {}, cleanups: [], job: false };
 
 async function unlock(password, remember) {
   const data = await loadData(password);
   if (remember) sessionStorage.setItem(KEY, password);
-  state.data = data;
-  state.idx = data.months.length - 1;
+  state.password = password;
+  setData(data);
   $('#login').hidden = true;
   $('#app').hidden = false;
+  render();
+}
+
+function setData(data) {
+  state.data = data;
+  state.idx = data.months.length - 1; // siempre el último corte cargado
   $('#month-select').innerHTML = data.months.map((m, i) => `<option value="${i}">${monthLabel(m.month)}</option>`).reverse().join('');
   $('#month-select').value = state.idx;
-  $('#footer').textContent = `Datos actualizados ${new Date(data.generated_at).toLocaleString('es-AR')} · ${data.accounts.length} cuentas · ${data.months.length} meses`;
-  render();
+  const n = data.months.length;
+  $('#footer').textContent = `Datos actualizados ${new Date(data.generated_at).toLocaleString('es-AR')} · ${data.accounts.length} cuentas · ${n} ${n === 1 ? 'período' : 'períodos'}`;
 }
 
 function lock() {
   sessionStorage.removeItem(KEY);
   state.cleanups.forEach((f) => f());
-  state.data = null;
+  state.data = null; state.password = null;
   $('#view').innerHTML = '';
   $('#app').hidden = true;
   $('#login').hidden = false;
@@ -47,7 +55,7 @@ function render() {
   const m = state.data.months[state.idx];
   const stale = Object.entries(m.accounts).filter(([, s]) => s.stale).map(([id]) => state.data.accounts.find((a) => a.id === id)?.name ?? id);
   $('#warnings').hidden = !stale.length;
-  $('#warnings').innerHTML = stale.length ? `⚠ Falta el extracto de ${monthLabel(m.month).toLowerCase()} para: <b>${stale.map(esc).join(', ')}</b>. Se muestran los saldos del mes anterior.` : '';
+  $('#warnings').innerHTML = stale.length ? `⚠ Falta el extracto de ${monthLabel(m.month).toLowerCase()} para: <b>${stale.map(esc).join(', ')}</b>. Se muestran los saldos del período anterior, congelados en USD.` : '';
   const view = $('#view');
   view.innerHTML = '';
   state.cleanups = VIEWS[name].render(view, { data: state.data, idx: state.idx, ccy: state.ccy, ui: state.ui }) || [];
@@ -72,6 +80,104 @@ $('#ccy-toggle').addEventListener('click', (e) => {
   state.ccy = c; localStorage.setItem('portfolio.ccy', c); render();
 });
 window.addEventListener('hashchange', render);
+
+// ----- Tema claro / oscuro -----
+document.querySelectorAll('[data-action="theme"]').forEach((b) => b.addEventListener('click', () => {
+  setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+  render(); // los gráficos se redibujan con los colores del tema
+}));
+
+// ----- Consolidar ahora -----
+const STEPS = [['send', 'Enviando pedido a GitHub'], ['queue', 'En cola'], ['build', 'Procesando extractos y validando totales'],
+  ['publish', 'Publicando en el sitio'], ['reload', 'Actualizando el dashboard']];
+
+function tokenModal(error = '') {
+  return new Promise((resolve) => {
+    const back = document.createElement('div');
+    back.className = 'modal-back';
+    back.innerHTML = `<form class="modal" autocomplete="off">
+      <h3>Conectar con GitHub</h3>
+      <p>Para consolidar desde acá, el sitio necesita un token que solo pueda <b>ejecutar la Action</b> del repo de datos. Se guarda en este navegador, cifrado con tu contraseña del dashboard.</p>
+      <ol>
+        <li>GitHub → Settings → Developer settings → <b>Fine-grained tokens</b> → Generate new token.</li>
+        <li>Repository access: <b>Only select repositories</b> → <code>${esc(state.data.source.repo)}</code>.</li>
+        <li>Permissions → Repository → <b>Actions: Read and write</b>. Nada más.</li>
+      </ol>
+      <input type="password" name="token" placeholder="github_pat_…" required>
+      <p class="error">${esc(error)}</p>
+      <div class="row"><button type="button" class="btn" data-x>Cancelar</button><button class="btn btn-primary">Guardar y consolidar</button></div>
+    </form>`;
+    document.body.append(back);
+    back.querySelector('input').focus();
+    const close = (v) => { back.remove(); resolve(v); };
+    back.querySelector('[data-x]').onclick = () => close(null);
+    back.addEventListener('click', (e) => { if (e.target === back) close(null); });
+    back.querySelector('form').onsubmit = (e) => { e.preventDefault(); close(back.querySelector('input').value.trim()); };
+  });
+}
+
+function jobPanel() {
+  const el = document.createElement('div');
+  el.className = 'job';
+  el.setAttribute('role', 'status');
+  el.innerHTML = `<div class="job-head">Consolidación<span class="spacer"></span><button class="link-btn" data-close hidden>Cerrar</button></div>
+    <ul class="job-steps">${STEPS.map(([id, label]) => `<li data-step="${id}"><span class="dot"></span>${label}</li>`).join('')}</ul>
+    <p class="error" style="margin:0"></p>`;
+  document.body.append(el);
+  el.querySelector('[data-close]').onclick = () => el.remove();
+  return {
+    step(id, st, extra) {
+      const li = el.querySelector(`[data-step="${id}"]`);
+      li.className = st;
+      if (extra?.url) li.insertAdjacentHTML('beforeend', ` · <a class="link-btn" href="${extra.url}" target="_blank" rel="noopener">ver log</a>`);
+    },
+    finish(msg, ok) {
+      el.querySelector('[data-close]').hidden = false;
+      el.querySelector('.error').textContent = ok ? '' : msg;
+      if (ok) { el.querySelector('.job-head').firstChild.textContent = 'Datos actualizados ✓'; setTimeout(() => el.remove(), 6000); }
+    },
+  };
+}
+
+async function consolidate() {
+  if (state.job || !state.data) return;
+  if (!state.data.source) {
+    alert('El botón se habilita después de la próxima consolidación automática (la Action agrega la configuración a los datos cifrados).');
+    return;
+  }
+  let token = await loadToken(state.password), error = '';
+  for (;;) {
+    if (!token) {
+      token = await tokenModal(error);
+      if (!token) return;
+      await saveToken(token, state.password);
+    }
+    state.job = true;
+    $('#consolidate-btn').classList.add('spin');
+    const panel = jobPanel();
+    try {
+      await runConsolidation({ source: state.data.source, token, currentFingerprint, fetchFingerprint, onStep: panel.step });
+      panel.step('reload', 'active');
+      setData(await loadData(state.password));
+      render();
+      panel.step('reload', 'done');
+      panel.finish('', true);
+      return;
+    } catch (err) {
+      panel.finish(err.message, false);
+      if (err.status === 401 || err.status === 403 || err.status === 404) {
+        forgetToken(); token = null; error = err.message;
+        document.querySelector('.job')?.remove();
+        continue; // pedir un token nuevo
+      }
+      return;
+    } finally {
+      state.job = false;
+      $('#consolidate-btn').classList.remove('spin');
+    }
+  }
+}
+$('#consolidate-btn').addEventListener('click', consolidate);
 
 const saved = sessionStorage.getItem(KEY);
 if (saved) unlock(saved, true).catch(() => sessionStorage.removeItem(KEY));

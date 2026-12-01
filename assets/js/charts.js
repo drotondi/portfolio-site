@@ -1,18 +1,23 @@
 // Envoltorios de gráficos: Lightweight Charts (series temporales) y ECharts (donut).
 import { money, pct, moneyCompact } from './format.js';
+import { chartTheme, hexAlpha } from './theme.js';
 
 const LWC = window.LightweightCharts;
-const BASE = {
-  autoSize: true,
-  layout: { background: { color: 'transparent' }, textColor: '#787b86', fontFamily: 'Inter, system-ui, sans-serif', fontSize: 11 },
-  grid: { vertLines: { color: 'rgba(42,46,57,.5)' }, horzLines: { color: 'rgba(42,46,57,.5)' } },
-  rightPriceScale: { borderColor: '#2a2e39', scaleMargins: { top: 0.18, bottom: 0.08 } },
-  timeScale: { borderColor: '#2a2e39', fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true },
-  crosshair: { mode: LWC.CrosshairMode.Magnet,
-    vertLine: { color: '#758696', labelBackgroundColor: '#2a2e39', style: 3 },
-    horzLine: { color: '#758696', labelBackgroundColor: '#2a2e39', style: 3 } },
-  handleScroll: false, handleScale: false,
-};
+let BASE, T;
+function refreshTheme() {
+  T = chartTheme();
+  BASE = {
+    autoSize: true,
+    layout: { background: { color: 'transparent' }, textColor: T.text, fontFamily: 'Inter, system-ui, sans-serif', fontSize: 11 },
+    grid: { vertLines: { color: T.grid }, horzLines: { color: T.grid } },
+    rightPriceScale: { borderColor: T.border, scaleMargins: { top: 0.18, bottom: 0.08 } },
+    timeScale: { borderColor: T.border, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true },
+    crosshair: { mode: LWC.CrosshairMode.Magnet,
+      vertLine: { color: T.crosshair, labelBackgroundColor: T.light ? '#131722' : '#2a2e39', style: 3 },
+      horzLine: { color: T.crosshair, labelBackgroundColor: T.light ? '#131722' : '#2a2e39', style: 3 } },
+    handleScroll: false, handleScale: false,
+  };
+}
 const monthFmt = (t) => {
   const d = typeof t === 'string' ? new Date(t + 'T00:00:00') : new Date(t.year, t.month - 1, t.day);
   return d.toLocaleDateString('es-AR', { month: 'short', year: '2-digit' });
@@ -20,6 +25,7 @@ const monthFmt = (t) => {
 
 /** Serie de área con leyenda tipo TradingView (valor bajo el crosshair) */
 export function areaChart(el, points, { kind = 'money', ccy = 'usd', label = '' } = {}) {
+  refreshTheme();
   el.innerHTML = '<div class="chart-legend"></div>';
   const legend = el.firstChild;
   const chart = LWC.createChart(el, {
@@ -31,15 +37,15 @@ export function areaChart(el, points, { kind = 'money', ccy = 'usd', label = '' 
   const last = points.at(-1)?.value ?? 0;
   const first = points[0]?.value ?? 0;
   const upTrend = kind === 'pct' ? last >= 0 : last >= first;
-  const line = upTrend ? '#26a69a' : '#ef5350';
+  const line = upTrend ? T.up : T.down;
   const series = chart.addAreaSeries({
     lineColor: line, lineWidth: 2,
-    topColor: upTrend ? 'rgba(38,166,154,.28)' : 'rgba(239,83,80,.28)', bottomColor: 'rgba(19,23,34,0)',
+    topColor: hexAlpha(line, T.light ? 0.18 : 0.28), bottomColor: hexAlpha(line, 0),
     priceLineVisible: false, lastValueVisible: true, crosshairMarkerRadius: 4,
-    crosshairMarkerBorderColor: '#131722', crosshairMarkerBorderWidth: 2,
+    crosshairMarkerBorderColor: T.panel, crosshairMarkerBorderWidth: 2,
   });
   series.setData(points);
-  if (kind === 'pct') series.createPriceLine({ price: 0, color: '#434651', lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+  if (kind === 'pct') series.createPriceLine({ price: 0, color: T.crosshair, lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
   chart.timeScale().fitContent();
   const show = (p) => {
     if (!p) return;
@@ -56,6 +62,7 @@ export function areaChart(el, points, { kind = 'money', ccy = 'usd', label = '' 
 
 /** Histograma de rendimientos mensuales (verde/rojo) */
 export function returnsHistogram(el, points) {
+  refreshTheme();
   el.innerHTML = '<div class="chart-legend"></div>';
   const legend = el.firstChild;
   const chart = LWC.createChart(el, {
@@ -65,9 +72,9 @@ export function returnsHistogram(el, points) {
     rightPriceScale: { ...BASE.rightPriceScale, scaleMargins: { top: 0.2, bottom: 0.05 } },
   });
   const series = chart.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false, base: 0 });
-  series.setData(points.map((p) => ({ ...p, color: p.value >= 0 ? '#26a69a' : '#ef5350' })));
+  series.setData(points.map((p) => ({ ...p, color: p.value >= 0 ? T.up : T.down })));
   chart.timeScale().fitContent();
-  const show = (p) => { if (p) legend.innerHTML = `<span class="muted">Rendimiento mensual</span><b class="${p.value >= 0 ? 'up' : 'down'}">${pct(p.value)}</b><span class="muted">${monthFmt(p.time)}</span>`; };
+  const show = (p) => { if (p) legend.innerHTML = `<span class="muted">Rendimiento del período</span><b class="${p.value >= 0 ? 'up' : 'down'}">${pct(p.value)}</b><span class="muted">${monthFmt(p.time)}</span>`; };
   show(points.at(-1));
   chart.subscribeCrosshairMove((param) => {
     const d = param.time ? param.seriesData.get(series) : null;
@@ -78,22 +85,26 @@ export function returnsHistogram(el, points) {
 
 /** Sparkline sin ejes para tarjetas */
 export function sparkline(el, points) {
+  refreshTheme();
   const chart = LWC.createChart(el, {
     ...BASE, rightPriceScale: { visible: false }, timeScale: { visible: false },
     grid: { vertLines: { visible: false }, horzLines: { visible: false } },
     crosshair: { vertLine: { visible: false }, horzLine: { visible: false } },
   });
   const up = (points.at(-1)?.value ?? 0) >= (points[0]?.value ?? 0);
+  const c = up ? T.up : T.down;
   chart.addAreaSeries({
-    lineColor: up ? '#26a69a' : '#ef5350', lineWidth: 2, topColor: up ? 'rgba(38,166,154,.22)' : 'rgba(239,83,80,.22)',
-    bottomColor: 'rgba(0,0,0,0)', priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
+    lineColor: c, lineWidth: 2, topColor: hexAlpha(c, 0.2),
+    bottomColor: hexAlpha(c, 0), priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
   }).setData(points);
   chart.timeScale().fitContent();
   return () => chart.remove();
 }
 
 /** Donut de asignación (ECharts) */
-export function donut(el, groups, { ccy = 'usd', light = false, center = '' } = {}) {
+export function donut(el, groups, { ccy = 'usd', light = null, center = '' } = {}) {
+  refreshTheme();
+  light ??= T.light;
   const chart = echarts.init(el, null, { renderer: 'svg' });
   chart.setOption({
     animationDuration: 400,
@@ -106,7 +117,7 @@ export function donut(el, groups, { ccy = 'usd', light = false, center = '' } = 
       textStyle: { color: light ? '#191919' : '#f0f3fa', fontSize: 15, fontWeight: 600, fontFamily: 'Inter' } },
     series: [{
       type: 'pie', radius: ['62%', '88%'], avoidLabelOverlap: true, label: { show: false },
-      itemStyle: { borderColor: light ? '#fff' : '#1e222d', borderWidth: 2, borderRadius: 4 },
+      itemStyle: { borderColor: light ? '#fff' : T.panel, borderWidth: 2, borderRadius: 4 },
       emphasis: { scale: true, scaleSize: 4 },
       data: groups.map((g) => ({ name: g.label, value: g.value, itemStyle: { color: g.color } })),
     }],

@@ -1,15 +1,16 @@
 // Cálculos derivados del payload (rendimientos encadenados, agrupaciones, variaciones).
-export const CLASS_META = {
-  accion: { label: 'Acciones', color: 'var(--s1)', hex: '#338ced' },
-  cedear: { label: 'CEDEARs', color: 'var(--s2)', hex: '#e76624' },
-  bono: { label: 'Bonos', color: 'var(--s3)', hex: '#00a888' },
-  on: { label: 'Obligaciones negociables', color: 'var(--s4)', hex: '#d28e05' },
-  fci: { label: 'FCI', color: 'var(--s5)', hex: '#e24d8b' },
-  crypto: { label: 'Crypto', color: 'var(--s6)', hex: '#0aac23' },
-  cash: { label: 'Liquidez', color: 'var(--s7)', hex: '#9887ef' },
-  otro: { label: 'Otros', color: 'var(--s8)', hex: '#eb6263' },
+import { cssVar, scopeRoot } from './theme.js';
+
+// El color sigue a la entidad (clase de activo / cuenta), nunca al ranking. Se resuelve contra el tema activo.
+const slot = (n) => cssVar(`--s${n}`, scopeRoot());
+const CLASSES = {
+  accion: ['Acciones', 1], cedear: ['CEDEARs', 2], bono: ['Bonos', 3], on: ['Obligaciones negociables', 4],
+  fci: ['FCI', 5], crypto: ['Crypto', 6], cash: ['Liquidez', 7], otro: ['Otros', 8],
 };
-export const SERIES_HEX = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'];
+export const CLASS_META = new Proxy({}, {
+  get: (_, k) => { const c = CLASSES[k]; return c ? { label: c[0], hex: slot(c[1]) } : undefined; },
+});
+export const seriesHex = (i) => slot((i % 8) + 1);
 const STABLES = new Set(['USD', 'USDT', 'USDC', 'DAI', 'USDP', 'BUSD']);
 
 export function link(returns) {
@@ -36,6 +37,18 @@ export function monthResult(data, idx, ccy) {
   return { v0, v1: cur.total[ccy], flows, result: cur.total[ccy] - v0 - flows };
 }
 
+/** Período anterior con datos (puede no ser el mes calendario anterior) */
+export const prevMonth = (data, idx) => data.months[idx - 1] ?? null;
+
+/** Fecha de inicio del rango (3M, 6M, YTD, 1A) contada hacia atrás desde el corte */
+export function rangeStart(cutoff, range) {
+  const d = new Date(cutoff + 'T00:00:00');
+  if (range === 'ytd') return `${cutoff.slice(0, 4)}-01-01`;
+  if (!range) return '0000-00-00';
+  d.setMonth(d.getMonth() - range);
+  return d.toISOString().slice(0, 10);
+}
+
 /** Serie acumulada del TWR (base 0) */
 export function cumulativeSeries(data, ccy, pick = (m) => m.ret[ccy]) {
   let acc = 1;
@@ -47,7 +60,7 @@ export function exposure(p) {
   if (p.c === 'crypto') return 'Crypto';
   return STABLES.has(p.m) ? 'USD' : p.m;
 }
-const EXPO_HEX = { ARS: '#338ced', USD: '#00a888', Crypto: '#d28e05' };
+const EXPO_SLOT = { ARS: 1, USD: 3, Crypto: 4 };
 
 /** Agrupa posiciones -> [{key,label,value,share,color}] ordenado desc */
 export function group(data, positions, by, ccy) {
@@ -59,8 +72,8 @@ export function group(data, positions, by, ccy) {
   return [...map.entries()].map(([key, value]) => {
     let label = key, color = '#787b86';
     if (by === 'clase') ({ label, hex: color } = CLASS_META[key] || CLASS_META.otro);
-    if (by === 'cuenta') { label = data.accounts[accIdx[key]]?.name ?? key; color = SERIES_HEX[accIdx[key] % 8]; }
-    if (by === 'moneda') color = EXPO_HEX[key] || '#9887ef';
+    if (by === 'cuenta') { label = data.accounts[accIdx[key]]?.name ?? key; color = seriesHex(accIdx[key]); }
+    if (by === 'moneda') color = slot(EXPO_SLOT[key] || 7);
     return { key, label, value, share: value / total, color };
   }).sort((a, b) => b.value - a.value);
 }

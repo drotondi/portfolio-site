@@ -14,12 +14,12 @@ export function render(view, { data, idx, ccy, ui }) {
     const r = s[`ret_${ccy}`], y = accountYtd(data, idx, a.id, ccy);
     return `<button class="card ${ui.account === a.id ? 'selected' : ''}" data-id="${a.id}">
       <div class="card-top"><div><div class="card-name">${esc(a.name)}</div><div class="muted" style="font-size:12px">${esc(a.institution)}</div></div>
-        ${s.stale ? '<span class="badge warn" title="No se cargó el extracto de este mes; se usa el anterior">Sin extracto</span>' : `<span class="badge">${sharePct(s[ccy] / m.total[ccy])}</span>`}</div>
+        ${s.stale ? '<span class="badge warn" title="No se cargó el extracto de este período; se usa el anterior congelado en USD">Sin extracto</span>' : `<span class="badge">${sharePct(s[ccy] / m.total[ccy])}</span>`}</div>
       <div class="card-value">${money(s[ccy], ccy)}</div>
       <div class="spark" data-spark="${a.id}"></div>
-      <div class="card-stats"><div><span class="muted">Mes</span><span class="${tone(r)}">${pct(r)}</span></div>
+      <div class="card-stats"><div><span class="muted">Período</span><span class="${tone(r)}">${pct(r)}</span></div>
         <div><span class="muted">YTD</span><span class="${tone(y)}">${pct(y)}</span></div>
-        <div><span class="muted">Aportes mes</span><span>${money(s[`flows_${ccy}`], ccy, { sign: true })}</span></div></div>
+        <div><span class="muted">Aportes período</span><span>${money(s[`flows_${ccy}`], ccy, { sign: true })}</span></div></div>
     </button>`;
   }).join('')}</section>
   <section class="panel"><div class="panel-head"><span class="panel-title" id="acc-title"></span></div><div class="chart" id="acc-chart"></div></section>
