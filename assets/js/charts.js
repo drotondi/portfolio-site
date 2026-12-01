@@ -10,7 +10,7 @@ function refreshTheme() {
     autoSize: true,
     layout: { background: { color: 'transparent' }, textColor: T.text, fontFamily: 'Inter, system-ui, sans-serif', fontSize: 11 },
     grid: { vertLines: { color: T.grid }, horzLines: { color: T.grid } },
-    rightPriceScale: { borderColor: T.border, scaleMargins: { top: 0.18, bottom: 0.08 } },
+    rightPriceScale: { borderColor: T.border, scaleMargins: { top: 0.18, bottom: 0.08 }, minimumWidth: 84 }, // mismo ancho => meses alineados entre gráficos
     timeScale: { borderColor: T.border, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true },
     crosshair: { mode: LWC.CrosshairMode.Magnet,
       vertLine: { color: T.crosshair, labelBackgroundColor: T.light ? '#131722' : '#2a2e39', style: 3 },
@@ -18,13 +18,20 @@ function refreshTheme() {
     handleScroll: false, handleScale: false,
   };
 }
+/** Serie invisible con un punto vacío por mes: fija la escala de tiempo aunque falten datos */
+function addAxis(chart, axis) {
+  if (!axis?.length) return;
+  chart.addLineSeries({ visible: false, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false })
+    .setData(axis.map((time) => ({ time })));
+}
+const toIso = (t) => (typeof t === 'string' ? t : `${t.year}-${String(t.month).padStart(2, '0')}-${String(t.day).padStart(2, '0')}`);
 const monthFmt = (t) => {
   const d = typeof t === 'string' ? new Date(t + 'T00:00:00') : new Date(t.year, t.month - 1, t.day);
   return d.toLocaleDateString('es-AR', { month: 'short', year: '2-digit' });
 };
 
 /** Serie de área con leyenda tipo TradingView (valor bajo el crosshair) */
-export function areaChart(el, points, { kind = 'money', ccy = 'usd', label = '' } = {}) {
+export function areaChart(el, points, { kind = 'money', ccy = 'usd', label = '', axis = null } = {}) {
   refreshTheme();
   el.innerHTML = '<div class="chart-legend"></div>';
   const legend = el.firstChild;
@@ -34,6 +41,7 @@ export function areaChart(el, points, { kind = 'money', ccy = 'usd', label = '' 
       priceFormatter: kind === 'pct' ? (v) => pct(v, 1) : (v) => moneyCompact(v, ccy) },
     timeScale: { ...BASE.timeScale, tickMarkFormatter: monthFmt },
   });
+  addAxis(chart, axis);
   const last = points.at(-1)?.value ?? 0;
   const first = points[0]?.value ?? 0;
   const upTrend = kind === 'pct' ? last >= 0 : last >= first;
@@ -47,39 +55,67 @@ export function areaChart(el, points, { kind = 'money', ccy = 'usd', label = '' 
   series.setData(points);
   if (kind === 'pct') series.createPriceLine({ price: 0, color: T.crosshair, lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
   chart.timeScale().fitContent();
-  const show = (p) => {
-    if (!p) return;
+  const show = (p, time) => {
+    if (!p) { legend.innerHTML = `<span class="muted">${label}</span><b class="muted">sin datos</b><span class="muted">${monthFmt(time)}</span>`; return; }
     const v = kind === 'pct' ? pct(p.value) : money(p.value, ccy);
     legend.innerHTML = `<span class="muted">${label}</span><b>${v}</b><span class="muted">${monthFmt(p.time)}</span>`;
   };
-  show(points.at(-1));
+  const lastPoint = points.at(-1);
+  if (lastPoint) show(lastPoint); else legend.innerHTML = `<span class="muted">${label}</span><b class="muted">sin datos en el rango</b>`;
   chart.subscribeCrosshairMove((param) => {
-    const d = param.time ? param.seriesData.get(series) : null;
-    show(d ? { ...d, time: param.time } : points.at(-1));
+    if (!param.time) { if (lastPoint) show(lastPoint); return; }
+    const d = param.seriesData.get(series);
+    show(d && d.value != null ? { ...d, time: param.time } : null, param.time);
   });
   return () => chart.remove();
 }
 
-/** Histograma de rendimientos mensuales (verde/rojo) */
-export function returnsHistogram(el, points) {
+/**
+ * Rendimiento por período sobre un eje fijo de meses.
+ * periods: [{cutoff, start, value, covered: [meses cubiertos antes del corte], months}]
+ * Barra en el mes de corte; los meses que cubre un período multi-mes llevan una banda tenue de la misma altura.
+ */
+export function returnsHistogram(el, periods, { axis = [] } = {}) {
   refreshTheme();
   el.innerHTML = '<div class="chart-legend"></div>';
   const legend = el.firstChild;
   const chart = LWC.createChart(el, {
     ...BASE,
     localization: { locale: 'es-AR', timeFormatter: monthFmt, priceFormatter: (v) => pct(v, 1) },
-    timeScale: { ...BASE.timeScale, tickMarkFormatter: monthFmt, barSpacing: 28 },
+    timeScale: { ...BASE.timeScale, tickMarkFormatter: monthFmt },
     rightPriceScale: { ...BASE.rightPriceScale, scaleMargins: { top: 0.2, bottom: 0.05 } },
   });
-  const series = chart.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false, base: 0 });
-  series.setData(points.map((p) => ({ ...p, color: p.value >= 0 ? T.up : T.down })));
+  addAxis(chart, axis);
+  const color = (v) => (v >= 0 ? T.up : T.down);
+  const band = chart.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false, base: 0 });
+  const bars = chart.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false, base: 0 });
+  const info = new Map(); // mes -> período
+  const bandData = [];
+  for (const p of periods) {
+    info.set(p.cutoff, p);
+    for (const t of p.covered) { info.set(t, p); bandData.push({ time: t, value: p.value, color: hexAlpha(color(p.value), T.light ? 0.16 : 0.22) }); }
+  }
+  band.setData(bandData.sort((a, b) => a.time.localeCompare(b.time)));
+  bars.setData(periods.map((p) => ({ time: p.cutoff, value: p.value, color: color(p.value) })));
+  if (periods.length) bars.createPriceLine({ price: 0, color: T.crosshair, lineWidth: 1, lineStyle: 0, axisLabelVisible: false });
   chart.timeScale().fitContent();
-  const show = (p) => { if (p) legend.innerHTML = `<span class="muted">Rendimiento del período</span><b class="${p.value >= 0 ? 'up' : 'down'}">${pct(p.value)}</b><span class="muted">${monthFmt(p.time)}</span>`; };
-  show(points.at(-1));
-  chart.subscribeCrosshairMove((param) => {
-    const d = param.time ? param.seriesData.get(series) : null;
-    show(d ? { ...d, time: param.time } : points.at(-1));
-  });
+
+  const short = (iso) => monthFmt(iso);
+  const periodLabel = (p) => (p.months > 1 ? `${short(p.start)}–${short(p.cutoff)} · ${p.months} meses` : short(p.cutoff));
+  const show = (time) => {
+    const p = time && info.get(time);
+    if (!p) {
+      legend.innerHTML = time
+        ? `<span class="muted">Rendimiento del período</span><b class="muted">sin datos</b><span class="muted">${monthFmt(time)}</span>`
+        : `<span class="muted">Rendimiento del período</span><b class="muted">sin datos en el rango</b>`;
+      return;
+    }
+    const covered = time !== p.cutoff ? ` <span class="muted">(incluido en el período)</span>` : '';
+    legend.innerHTML = `<span class="muted">Rendimiento del período</span><b class="${p.value >= 0 ? 'up' : 'down'}">${pct(p.value)}</b><span class="muted">${periodLabel(p)}</span>${covered}`;
+  };
+  const last = periods.at(-1)?.cutoff;
+  show(last);
+  chart.subscribeCrosshairMove((param) => show(param.time ? toIso(param.time) : last));
   return () => chart.remove();
 }
 

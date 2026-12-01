@@ -49,6 +49,35 @@ export function rangeStart(cutoff, range) {
   return d.toISOString().slice(0, 10);
 }
 
+const monthEnd = (y, m) => new Date(Date.UTC(y, m + 1, 0)).toISOString().slice(0, 10); // m: 0-11
+
+/**
+ * Eje fijo de meses (fines de mes) para el rango elegido, aunque no haya datos en todos.
+ * 3M/6M/1A = N meses que terminan en el mes del corte; YTD = enero → corte; Todo = primer corte → corte.
+ */
+export function monthAxis(cutoff, range, firstCutoff) {
+  const [y, m] = cutoff.split('-').map(Number);
+  let n;
+  if (range === 'ytd') n = m;
+  else if (range) n = range;
+  else { const [fy, fm] = firstCutoff.split('-').map(Number); n = (y - fy) * 12 + (m - fm) + 1; }
+  return Array.from({ length: Math.max(1, n) }, (_, i) => monthEnd(y, m - 1 - (n - 1 - i)));
+}
+
+/** Períodos con rendimiento cuyo corte cae en el eje: barra en el corte + meses que cubre (banda) */
+export function periodsInAxis(data, idx, axis, ccy) {
+  const inAxis = new Set(axis);
+  return data.months.slice(0, idx + 1)
+    .filter((m) => m.ret[ccy] != null && inAxis.has(m.cutoff))
+    .map((m) => {
+      const start = (m.start ?? `${m.month}-01`).slice(0, 7);
+      const covered = axis.filter((t) => t.slice(0, 7) >= start && t < m.cutoff);
+      // duración real del período (no solo la parte visible en el eje)
+      const [sy, sm] = start.split('-').map(Number), [cy, cm] = m.cutoff.split('-').map(Number);
+      return { cutoff: m.cutoff, start: m.start ?? `${m.month}-01`, value: m.ret[ccy], covered, months: (cy - sy) * 12 + (cm - sm) + 1 };
+    });
+}
+
 /** Serie acumulada del TWR (base 0) */
 export function cumulativeSeries(data, ccy, pick = (m) => m.ret[ccy]) {
   let acc = 1;

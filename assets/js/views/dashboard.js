@@ -1,6 +1,6 @@
 import { areaChart, returnsHistogram, donut } from '../charts.js';
 import { money, pct, tone, moneyCompact, monthLabel } from '../format.js';
-import { cumulativeSeries, flowsYtd, group, itd, monthResult, prevMonth, priceChanges, rangeStart, ytd } from '../metrics.js';
+import { cumulativeSeries, flowsYtd, group, itd, monthAxis, monthResult, periodsInAxis, prevMonth, priceChanges, ytd } from '../metrics.js';
 import { allocList, positionsTable } from '../table.js';
 
 const RANGES = { '3M': 3, '6M': 6, YTD: 'ytd', '1A': 12, Todo: 0 };
@@ -30,7 +30,7 @@ export function render(view, { data, idx, ccy, ui }) {
         <div class="panel-head">
           <div class="seg" id="kind">${['valor', 'rendimiento'].map((k) => `<button data-v="${k}" class="${ui.chartKind === k ? 'active' : ''}">${k === 'valor' ? 'Patrimonio' : 'Rendimiento acumulado'}</button>`).join('')}</div>
           <span class="spacer"></span>
-          <div class="seg" id="range">${Object.keys(RANGES).map((r) => `<button data-v="${r}" class="${ui.range === r ? 'active' : ''}">${r}</button>`).join('')}</div>
+          <div class="seg" id="range" title="Controla ambos gráficos">${Object.keys(RANGES).map((r) => `<button data-v="${r}" class="${ui.range === r ? 'active' : ''}">${r}</button>`).join('')}</div>
         </div>
         <div class="chart" id="main-chart"></div>
       </div>
@@ -53,24 +53,28 @@ export function render(view, { data, idx, ccy, ui }) {
     ui[key] = v; e.currentTarget.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === v)); redraw();
   });
 
-  // Gráfico principal
-  let disposeMain = null;
+  // Gráficos de evolución y rendimiento: un mismo eje fijo de meses según el rango elegido
+  let disposeMain = null, disposeHist = null;
+  const axisFor = () => monthAxis(m.cutoff, RANGES[ui.range], data.months[0].cutoff);
   const drawMain = () => {
     disposeMain?.();
-    // Rango por fecha (no por cantidad de puntos): los períodos pueden ser irregulares.
-    // Se incluye el último corte anterior al rango como base de comparación.
-    const from = rangeStart(m.cutoff, RANGES[ui.range]);
-    const all = data.months.slice(0, idx + 1);
-    const firstIn = all.findIndex((x) => x.cutoff >= from);
-    const months = all.slice(Math.max(0, (firstIn < 0 ? all.length - 1 : firstIn) - (RANGES[ui.range] ? 1 : 0)));
-    const sub = { ...data, months };
+    const axis = axisFor();
+    const months = data.months.slice(0, idx + 1).filter((x) => x.cutoff >= axis[0] && x.cutoff <= axis.at(-1));
     const el = view.querySelector('#main-chart');
     disposeMain = ui.chartKind === 'valor'
-      ? areaChart(el, months.map((x) => ({ time: x.cutoff, value: x.total[ccy] })), { ccy, label: 'Patrimonio' })
-      : areaChart(el, cumulativeSeries({ ...sub, months: months.map((x, i) => (i === 0 ? { ...x, ret: { usd: null, ars: null } } : x)) }, ccy), { kind: 'pct', label: 'Rendimiento acumulado' });
+      ? areaChart(el, months.map((x) => ({ time: x.cutoff, value: x.total[ccy] })), { ccy, label: 'Patrimonio', axis })
+      : areaChart(el, cumulativeSeries({ ...data, months: months.map((x, i) => (i === 0 ? { ...x, ret: { usd: null, ars: null } } : x)) }, ccy),
+        { kind: 'pct', label: 'Rendimiento acumulado', axis });
   };
-  drawMain(); seg('kind', 'chartKind', drawMain); seg('range', 'range', drawMain);
-  cleanups.push(() => disposeMain?.());
+  const drawHist = () => {
+    disposeHist?.();
+    const axis = axisFor();
+    disposeHist = returnsHistogram(view.querySelector('#hist'), periodsInAxis(data, idx, axis, ccy), { axis });
+  };
+  drawMain(); drawHist();
+  seg('kind', 'chartKind', drawMain);
+  seg('range', 'range', () => { drawMain(); drawHist(); });
+  cleanups.push(() => disposeMain?.(), () => disposeHist?.());
 
   // Asignación
   let disposeDonut = null;
@@ -83,9 +87,6 @@ export function render(view, { data, idx, ccy, ui }) {
   drawAlloc(); seg('groupby', 'groupBy', drawAlloc);
   cleanups.push(() => disposeDonut?.());
 
-  // Histograma de rendimientos
-  const hist = data.months.slice(0, idx + 1).filter((x) => x.ret[ccy] != null).map((x) => ({ time: x.cutoff, value: x.ret[ccy] }));
-  cleanups.push(returnsHistogram(view.querySelector('#hist'), hist));
 
   // Mayores variaciones del mes
   const changes = priceChanges(data, idx);
