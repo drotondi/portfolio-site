@@ -129,6 +129,7 @@ function jobPanel() {
     step(id, st, extra) {
       const li = el.querySelector(`[data-step="${id}"]`);
       li.className = st;
+      if (extra?.note) li.lastChild.textContent = extra.note;
       if (extra?.url) li.insertAdjacentHTML('beforeend', ` · <a class="link-btn" href="${extra.url}" target="_blank" rel="noopener">ver log</a>`);
     },
     finish(msg, ok) {

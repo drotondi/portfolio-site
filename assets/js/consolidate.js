@@ -48,17 +48,33 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * Corre la consolidación de punta a punta. onStep(stepId, state, extra) informa el avance:
  * steps: send → queue → build → publish → reload
  */
+/** Corrida ya en curso o en cola (ej. la que disparó la subida de un PDF) */
+async function activeRun(repo, workflow, token) {
+  for (const status of ['in_progress', 'queued']) {
+    const { workflow_runs: runs } = await gh(`/repos/${repo}/actions/workflows/${workflow}/runs?status=${status}&per_page=5`, token);
+    if (runs.length) return runs.sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  }
+  return null;
+}
+
 export async function runConsolidation({ source, token, currentFingerprint, fetchFingerprint, onStep }) {
   const { repo, workflow, branch } = source;
   const since = Date.now() - 5000;
   onStep('send', 'active');
-  await gh(`/repos/${repo}/actions/workflows/${workflow}/dispatches`, token, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: branch }),
-  });
-  onStep('send', 'done'); onStep('queue', 'active');
+
+  // Si ya hay una consolidación corriendo, seguir esa en vez de lanzar otra (evita corridas duplicadas)
+  let run = await activeRun(repo, workflow, token);
+  if (run) {
+    onStep('send', 'done', { note: 'Ya había una consolidación en curso: sigo esa' });
+  } else {
+    await gh(`/repos/${repo}/actions/workflows/${workflow}/dispatches`, token, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: branch }),
+    });
+    onStep('send', 'done');
+  }
+  onStep('queue', 'active');
 
   // Buscar la corrida recién creada
-  let run = null;
   for (let i = 0; i < 30 && !run; i++) {
     await sleep(i ? 3000 : 1500);
     const { workflow_runs: runs } = await gh(`/repos/${repo}/actions/workflows/${workflow}/runs?event=workflow_dispatch&per_page=5`, token);
@@ -79,8 +95,9 @@ export async function runConsolidation({ source, token, currentFingerprint, fetc
   }
   onStep('build', 'done'); onStep('publish', 'active');
 
-  // Esperar a que GitHub Pages sirva el data.enc nuevo
-  for (let i = 0; i < 40; i++) {
+  // Esperar a que GitHub Pages sirva el data.enc nuevo. Si esta corrida no publicó porque llegaron
+  // extractos nuevos mientras corría, los publica la corrida siguiente: se sigue esperando igual.
+  for (let i = 0; i < 60; i++) {
     await sleep(8000);
     const fp = await fetchFingerprint().catch(() => null);
     if (fp && fp !== currentFingerprint) { onStep('publish', 'done'); return; }
