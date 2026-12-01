@@ -1,7 +1,7 @@
-import { areaChart, sparkline } from '../charts.js?v=202612012059';
-import { esc, money, monthLabel, pct, sharePct, tone } from '../format.js?v=202612012059';
-import { accountYtd, priceChanges } from '../metrics.js?v=202612012059';
-import { positionsTable } from '../table.js?v=202612012059';
+import { areaChart, sparkline } from '../charts.js?v=202612012103';
+import { esc, money, monthLabel, pct, sharePct, tone } from '../format.js?v=202612012103';
+import { accountYtd, priceChanges } from '../metrics.js?v=202612012103';
+import { positionsTable } from '../table.js?v=202612012103';
 
 export function render(view, { data, idx, ccy, ui }) {
   const cleanups = [];

@@ -1,5 +1,5 @@
 // Cálculos derivados del payload (rendimientos encadenados, agrupaciones, variaciones).
-import { cssVar, scopeRoot } from './theme.js?v=202612012059';
+import { cssVar, scopeRoot } from './theme.js?v=202612012103';
 
 // El color sigue a la entidad (clase de activo / cuenta), nunca al ranking. Se resuelve contra el tema activo.
 const slot = (n) => cssVar(`--s${n}`, scopeRoot());

@@ -1,11 +1,11 @@
-import { loadData, fetchFingerprint, currentFingerprint } from './crypto.js?v=202612012059';
-import { esc, monthLabel } from './format.js?v=202612012059';
-import { setTheme, syncThemeColor } from './theme.js?v=202612012059';
-import { forgetToken, loadToken, runConsolidation, saveToken } from './consolidate.js?v=202612012059';
-import * as dashboard from './views/dashboard.js?v=202612012059';
-import * as accounts from './views/accounts.js?v=202612012059';
-import * as report from './views/report.js?v=202612012059';
-import * as aportes from './views/aportes.js?v=202612012059';
+import { loadData, fetchFingerprint, currentFingerprint } from './crypto.js?v=202612012103';
+import { esc, monthLabel } from './format.js?v=202612012103';
+import { setTheme, syncThemeColor } from './theme.js?v=202612012103';
+import { forgetToken, loadToken, runConsolidation, saveToken } from './consolidate.js?v=202612012103';
+import * as dashboard from './views/dashboard.js?v=202612012103';
+import * as accounts from './views/accounts.js?v=202612012103';
+import * as report from './views/report.js?v=202612012103';
+import * as aportes from './views/aportes.js?v=202612012103';
 
 const VIEWS = { resumen: dashboard, cuentas: accounts, reporte: report, aportes };
 const KEY = 'portfolio.pw';
@@ -25,10 +25,22 @@ async function unlock(password, remember) {
 function setData(data) {
   state.data = data;
   state.idx = data.months.length - 1; // siempre el último corte cargado
-  $('#month-select').innerHTML = data.months.map((m, i) => `<option value="${i}">${monthLabel(m.month)}</option>`).reverse().join('');
-  $('#month-select').value = state.idx;
+  fillCutoff();
   const n = data.months.length;
   $('#footer').innerHTML = `Datos actualizados ${new Date(data.generated_at).toLocaleString('es-AR')} · ${data.accounts.length} cuentas · ${n} ${n === 1 ? 'período' : 'períodos'}<br>Gráficos: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a> y Apache ECharts`;
+}
+
+// Selector de corte en dos pasos: año (todos los años con extractos) y mes (solo los meses cargados de ese año)
+const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+function fillCutoff() {
+  const months = state.data.months;
+  const year = months[state.idx].month.slice(0, 4);
+  const years = [...new Set(months.map((m) => m.month.slice(0, 4)))].reverse();
+  $('#year-select').innerHTML = years.map((y) => `<option value="${y}">${y}</option>`).join('');
+  $('#year-select').value = year;
+  $('#month-select').innerHTML = months.map((m, i) => ({ m, i })).filter(({ m }) => m.month.startsWith(year)).reverse()
+    .map(({ m, i }) => `<option value="${i}">${MESES[Number(m.month.slice(5, 7)) - 1]}</option>`).join('');
+  $('#month-select').value = state.idx;
 }
 
 function lock() {
@@ -79,6 +91,12 @@ $('#login-form').addEventListener('submit', async (e) => {
 });
 $('#lock-btn').addEventListener('click', lock);
 $('#month-select').addEventListener('change', (e) => { state.idx = Number(e.target.value); render(); });
+$('#year-select').addEventListener('change', (e) => {
+  // al cambiar de año se va al último corte cargado de ese año
+  const months = state.data.months;
+  for (let i = months.length - 1; i >= 0; i--) if (months[i].month.startsWith(e.target.value)) { state.idx = i; break; }
+  fillCutoff(); render();
+});
 $('#ccy-toggle').addEventListener('click', (e) => {
   const c = e.target.dataset.ccy; if (!c) return;
   state.ccy = c; localStorage.setItem('portfolio.ccy', c); render();

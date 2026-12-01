@@ -51,6 +51,8 @@ input:focus, select:focus { border-color: var(--accent); }
 .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
 .select-wrap { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .select-wrap select { padding: 6px 10px; }
+#year-select { width: auto; }
+#month-select { min-width: 120px; }
 .seg { display: inline-flex; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 2px; }
 .seg button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 4px; cursor: pointer; }
 .seg button:hover { color: var(--text); }
@@ -268,6 +270,8 @@ li.done .dot { background: var(--up); } li.active .dot { background: var(--accen
   .icon-btn { width: 38px; height: 38px; }
   .select-wrap { order: 2; flex: 1 1 60%; min-width: 0; }
   .select-wrap select { flex: 1; min-width: 0; padding: 7px 10px; }
+  #year-select { flex: 0 0 auto; }
+  #month-select { min-width: 0; }
   #ccy-toggle { order: 3; }
   #ccy-toggle button { padding: 7px 12px; }
 
