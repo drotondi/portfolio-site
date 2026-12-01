@@ -191,3 +191,40 @@ function printAware(el, chart) {
   return () => { ro.disconnect(); window.removeEventListener('beforeprint', before); window.removeEventListener('afterprint', after); chart.dispose(); };
 }
 const PRINT_WIDTH = 700; // A4 (210mm) menos márgenes de 12mm ≈ 700px CSS
+
+/**
+ * Aportes por mes, apilados por cuenta (ECharts). Retiros como barras negativas.
+ * months: ['2026-01', ...]  series: [{name, color, values: [por mes]}]
+ */
+export function contributionsChart(el, months, series, ccy) {
+  refreshTheme();
+  const chart = echarts.init(el, null, { renderer: 'svg' });
+  const label = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('es-AR', { month: 'short', year: '2-digit' }); };
+  chart.setOption({
+    animationDuration: 300,
+    grid: { left: 8, right: 8, top: 36, bottom: 4, containLabel: true },
+    legend: { top: 0, right: 0, icon: 'roundRect', itemWidth: 10, itemHeight: 10, textStyle: { color: T.text, fontFamily: 'Inter' } },
+    tooltip: {
+      trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: hexAlpha(T.light ? '#131722' : '#ffffff', 0.04) } },
+      backgroundColor: T.tooltipBg, borderColor: T.border, textStyle: { color: T.tooltipText, fontFamily: 'Inter', fontSize: 12 },
+      formatter: (items) => {
+        const rows = items.filter((i) => i.value);
+        const total = rows.reduce((s, i) => s + i.value, 0);
+        return `<b>${items[0].axisValueLabel}</b><br>${rows.map((i) => `${i.marker}${i.seriesName}: <b>${money(i.value, ccy)}</b>`).join('<br>') || 'Sin aportes'}`
+          + (rows.length > 1 ? `<br><span style="opacity:.7">Total</span> <b>${money(total, ccy)}</b>` : '');
+      },
+    },
+    xAxis: { type: 'category', data: months.map(label), axisTick: { show: false }, axisLine: { lineStyle: { color: T.border } },
+      axisLabel: { color: T.text, fontSize: 11, fontFamily: 'Inter' } },
+    yAxis: { type: 'value', splitLine: { lineStyle: { color: T.grid } },
+      axisLabel: { color: T.text, fontSize: 11, fontFamily: 'Inter', formatter: (v) => moneyCompact(v, ccy) } },
+    series: series.map((s) => ({
+      name: s.name, type: 'bar', stack: 'aportes', data: s.values.map((v) => v || null), barMaxWidth: 32,
+      itemStyle: { color: s.color, borderColor: T.panel, borderWidth: 1, borderRadius: 2 },
+      emphasis: { focus: 'series' },
+    })),
+  });
+  const ro = new ResizeObserver(() => chart.resize());
+  ro.observe(el);
+  return () => { ro.disconnect(); chart.dispose(); };
+}

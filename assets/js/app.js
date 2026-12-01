@@ -5,8 +5,9 @@ import { forgetToken, loadToken, runConsolidation, saveToken } from './consolida
 import * as dashboard from './views/dashboard.js';
 import * as accounts from './views/accounts.js';
 import * as report from './views/report.js';
+import * as aportes from './views/aportes.js';
 
-const VIEWS = { resumen: dashboard, cuentas: accounts, reporte: report };
+const VIEWS = { resumen: dashboard, cuentas: accounts, reporte: report, aportes };
 const KEY = 'portfolio.pw';
 const $ = (s) => document.querySelector(s);
 const state = { data: null, password: null, idx: 0, ccy: localStorage.getItem('portfolio.ccy') || 'usd', ui: {}, cleanups: [], job: false };
@@ -52,8 +53,11 @@ function render() {
   const name = route();
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('active', a.dataset.route === name));
   document.querySelectorAll('#ccy-toggle button').forEach((b) => b.classList.toggle('active', b.dataset.ccy === state.ccy));
+  // Aportes no depende del corte: se oculta el selector y el aviso de extractos faltantes
+  const perCutoff = name !== 'aportes';
+  document.querySelector('.select-wrap').style.visibility = perCutoff ? '' : 'hidden';
   const m = state.data.months[state.idx];
-  const stale = Object.entries(m.accounts).filter(([, s]) => s.stale).map(([id]) => state.data.accounts.find((a) => a.id === id)?.name ?? id);
+  const stale = !perCutoff ? [] : Object.entries(m.accounts).filter(([, s]) => s.stale).map(([id]) => state.data.accounts.find((a) => a.id === id)?.name ?? id);
   $('#warnings').hidden = !stale.length;
   $('#warnings').innerHTML = stale.length ? `⚠ Falta el extracto de ${monthLabel(m.month).toLowerCase()} para: <b>${stale.map(esc).join(', ')}</b>. Se muestran los saldos del período anterior, congelados en USD.` : '';
   const view = $('#view');
