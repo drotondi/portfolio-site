@@ -13,6 +13,8 @@ en el navegador; nada se envía a ningún servidor.
   posiciones **agrupadas por cuenta** (colapsadas; se abren con un clic, "Expandir todo", o buscando).
 - **Cuentas**: saldo y rendimiento por cuenta.
 - **Reporte**: vista imprimible del período elegido → *Descargar PDF* (A4).
+- **Aportes**: estadística de capital inyectado. **+ Registrar** carga aportes/retiros y 🗑 elimina uno;
+  la Action los guarda en el repo de datos y vuelve a consolidar (mismo token que ↻).
 
 Los períodos son los cortes que se cargaron: si se saltea un mes, el siguiente se compara contra el último disponible.
 

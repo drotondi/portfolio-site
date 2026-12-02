@@ -57,18 +57,24 @@ async function activeRun(repo, workflow, token) {
   return null;
 }
 
-export async function runConsolidation({ source, token, currentFingerprint, fetchFingerprint, onStep }) {
+/**
+ * inputs (opcional): { accion: 'agregar'|'eliminar', movimientos: '<JSON>' } para registrar aportes/retiros.
+ * Con inputs SIEMPRE se dispara una corrida nueva: una que ya esté en curso no trae esos movimientos
+ * (la concurrencia de la Action la deja en cola).
+ */
+export async function runConsolidation({ source, token, currentFingerprint, fetchFingerprint, onStep, inputs = null }) {
   const { repo, workflow, branch } = source;
   const since = Date.now() - 5000;
   onStep('send', 'active');
 
-  // Si ya hay una consolidación corriendo, seguir esa en vez de lanzar otra (evita corridas duplicadas)
-  let run = await activeRun(repo, workflow, token);
+  // Sin movimientos: si ya hay una consolidación corriendo, seguir esa en vez de lanzar otra
+  let run = inputs ? null : await activeRun(repo, workflow, token);
   if (run) {
     onStep('send', 'done', { note: 'Ya había una consolidación en curso: sigo esa' });
   } else {
     await gh(`/repos/${repo}/actions/workflows/${workflow}/dispatches`, token, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: branch }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(inputs ? { ref: branch, inputs } : { ref: branch }),
     });
     onStep('send', 'done');
   }
@@ -91,7 +97,9 @@ export async function runConsolidation({ source, token, currentFingerprint, fetc
   onStep('queue', 'done');
   if (run.conclusion !== 'success') {
     onStep('build', 'fail', { url: run.html_url });
-    throw new GhError('La consolidación falló. Revisá el log en GitHub (probablemente un extracto no cuadra).', 0);
+    throw new GhError(inputs
+      ? 'No se pudo registrar: la Action rechazó los movimientos o falló la consolidación. El log en GitHub dice el motivo.'
+      : 'La consolidación falló. Revisá el log en GitHub (probablemente un extracto no cuadra).', 0);
   }
   onStep('build', 'done'); onStep('publish', 'active');
 

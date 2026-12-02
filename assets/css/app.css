@@ -347,3 +347,32 @@ li.done .dot { background: var(--up); } li.active .dot { background: var(--accen
 /* La columna principal nunca se ensancha por el contenido: las tablas anchas se desplazan dentro de su marco */
 .view { grid-template-columns: minmax(0, 1fr); }
 tr.group td.up { color: var(--up); } tr.group td.down { color: var(--down); }
+
+/* ===== Registrar aportes ===== */
+.cf-modal { max-width: 520px; }
+.cf-seg { width: 100%; display: flex; }
+.cf-seg button { flex: 1; padding: 8px; }
+.cf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.cf-grid label { display: grid; gap: 6px; font-size: 12px; color: var(--muted); font-weight: 500; }
+.cf-grid .cf-full { grid-column: 1 / -1; }
+.cf-grid input, .cf-grid select { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: var(--radius); padding: 9px 10px; font: inherit; font-size: 14px; outline: none; }
+.cf-grid input:focus, .cf-grid select:focus { border-color: var(--accent); }
+.cf-grid input[name="monto"] { font-variant-numeric: tabular-nums; }
+.cf-add-row { display: flex; justify-content: flex-end; margin-top: -4px; }
+.cf-list { display: grid; gap: 4px; border-top: 1px solid var(--border); padding-top: 10px; }
+.cf-item { display: flex; align-items: center; gap: 8px; justify-content: space-between; font-size: 13px; padding: 6px 8px; background: var(--panel-2); border-radius: 6px; font-variant-numeric: tabular-nums; }
+.icon-del { border: 0; background: transparent; color: var(--muted); cursor: pointer; width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: 6px; flex: none; }
+.icon-del:hover { color: var(--down); background: var(--down-soft); }
+#cf-add { white-space: nowrap; }
+@media screen and (max-width: 960px) {
+  .cf-grid { grid-template-columns: 1fr; }
+  .cf-grid input, .cf-grid select { font-size: 16px; }
+  #cf-add { width: 100%; padding: 11px; }
+  .modal-back:has(.cf-modal) { align-items: end; padding: 0; }
+  .cf-modal { max-width: none; border-radius: 16px 16px 0 0; max-height: 92vh; overflow-y: auto;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+}
+/* Segmentados en tema claro: el activo se distingue con fondo blanco y sombra */
+:root[data-theme="light"] .seg { background: #e9edf5; }
+:root[data-theme="light"] .seg button.active { background: #ffffff; color: var(--text-strong); box-shadow: 0 1px 2px rgba(19,23,34,.12), 0 0 0 1px rgba(19,23,34,.04); }
+:root .cf-modal .cf-seg button[data-v="retiro"].active { color: var(--down); }

@@ -1,8 +1,8 @@
-import { donut, reportLine } from '../charts.js?v=202612012103';
-import { esc, money, monthLabel, pct, sharePct, tone } from '../format.js?v=202612012103';
-import { group, itd, monthResult, priceChanges, ytd } from '../metrics.js?v=202612012103';
-import { withScope } from '../theme.js?v=202612012103';
-import { allocList, positionsTable } from '../table.js?v=202612012103';
+import { donut, reportLine } from '../charts.js?v=202612020103';
+import { esc, money, monthLabel, pct, sharePct, tone } from '../format.js?v=202612020103';
+import { group, itd, monthResult, priceChanges, ytd } from '../metrics.js?v=202612020103';
+import { withScope } from '../theme.js?v=202612020103';
+import { allocList, positionsTable } from '../table.js?v=202612020103';
 
 export function render(view, ctx) {
   // Todo el reporte (HTML + gráficos) se arma con la paleta clara, independientemente del tema

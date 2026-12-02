@@ -1,11 +1,11 @@
-import { loadData, fetchFingerprint, currentFingerprint } from './crypto.js?v=202612012103';
-import { esc, monthLabel } from './format.js?v=202612012103';
-import { setTheme, syncThemeColor } from './theme.js?v=202612012103';
-import { forgetToken, loadToken, runConsolidation, saveToken } from './consolidate.js?v=202612012103';
-import * as dashboard from './views/dashboard.js?v=202612012103';
-import * as accounts from './views/accounts.js?v=202612012103';
-import * as report from './views/report.js?v=202612012103';
-import * as aportes from './views/aportes.js?v=202612012103';
+import { loadData, fetchFingerprint, currentFingerprint } from './crypto.js?v=202612020103';
+import { esc, monthLabel } from './format.js?v=202612020103';
+import { setTheme, syncThemeColor } from './theme.js?v=202612020103';
+import { forgetToken, loadToken, runConsolidation, saveToken } from './consolidate.js?v=202612020103';
+import * as dashboard from './views/dashboard.js?v=202612020103';
+import * as accounts from './views/accounts.js?v=202612020103';
+import * as report from './views/report.js?v=202612020103';
+import * as aportes from './views/aportes.js?v=202612020103';
 
 const VIEWS = { resumen: dashboard, cuentas: accounts, reporte: report, aportes };
 const KEY = 'portfolio.pw';
@@ -74,7 +74,7 @@ function render() {
   $('#warnings').innerHTML = stale.length ? `⚠ Falta el extracto de ${monthLabel(m.month).toLowerCase()} para: <b>${stale.map(esc).join(', ')}</b>. Se muestran los saldos del período anterior, congelados en USD.` : '';
   const view = $('#view');
   view.innerHTML = '';
-  state.cleanups = VIEWS[name].render(view, { data: state.data, idx: state.idx, ccy: state.ccy, ui: state.ui }) || [];
+  state.cleanups = VIEWS[name].render(view, { data: state.data, idx: state.idx, ccy: state.ccy, ui: state.ui, actions }) || [];
 }
 
 $('#login-form').addEventListener('submit', async (e) => {
@@ -138,12 +138,13 @@ function tokenModal(error = '') {
   });
 }
 
-function jobPanel() {
+function jobPanel(title = 'Consolidación', sendLabel = null) {
   const el = document.createElement('div');
   el.className = 'job';
   el.setAttribute('role', 'status');
-  el.innerHTML = `<div class="job-head">Consolidación<span class="spacer"></span><button class="link-btn" data-close hidden>Cerrar</button></div>
-    <ul class="job-steps">${STEPS.map(([id, label]) => `<li data-step="${id}"><span class="dot"></span>${label}</li>`).join('')}</ul>
+  const steps = STEPS.map(([id, label]) => [id, id === 'send' && sendLabel ? sendLabel : label]);
+  el.innerHTML = `<div class="job-head">${esc(title)}<span class="spacer"></span><button class="link-btn" data-close hidden>Cerrar</button></div>
+    <ul class="job-steps">${steps.map(([id, label]) => `<li data-step="${id}"><span class="dot"></span>${label}</li>`).join('')}</ul>
     <p class="error" style="margin:0"></p>`;
   document.body.append(el);
   el.querySelector('[data-close]').onclick = () => el.remove();
@@ -162,30 +163,34 @@ function jobPanel() {
   };
 }
 
-async function consolidate() {
-  if (state.job || !state.data) return;
+/**
+ * Corre la Action (consolidar, o registrar movimientos y consolidar). Devuelve true si terminó bien.
+ * job = { inputs?, title?, sendLabel? }
+ */
+async function runJob(job = {}) {
+  if (state.job || !state.data) return false;
   if (!state.data.source) {
-    alert('El botón se habilita después de la próxima consolidación automática (la Action agrega la configuración a los datos cifrados).');
-    return;
+    alert('Esta función se habilita después de la próxima consolidación automática (la Action agrega la configuración a los datos cifrados).');
+    return false;
   }
   let token = await loadToken(state.password), error = '';
   for (;;) {
     if (!token) {
       token = await tokenModal(error);
-      if (!token) return;
+      if (!token) return false;
       await saveToken(token, state.password);
     }
     state.job = true;
     $('#consolidate-btn').classList.add('spin');
-    const panel = jobPanel();
+    const panel = jobPanel(job.title, job.sendLabel);
     try {
-      await runConsolidation({ source: state.data.source, token, currentFingerprint, fetchFingerprint, onStep: panel.step });
+      await runConsolidation({ source: state.data.source, token, currentFingerprint, fetchFingerprint, onStep: panel.step, inputs: job.inputs || null });
       panel.step('reload', 'active');
       setData(await loadData(state.password));
       render();
       panel.step('reload', 'done');
       panel.finish('', true);
-      return;
+      return true;
     } catch (err) {
       panel.finish(err.message, false);
       if (err.status === 401 || err.status === 403 || err.status === 404) {
@@ -193,14 +198,24 @@ async function consolidate() {
         document.querySelector('.job')?.remove();
         continue; // pedir un token nuevo
       }
-      return;
+      return false;
     } finally {
       state.job = false;
       $('#consolidate-btn').classList.remove('spin');
     }
   }
 }
-$('#consolidate-btn').addEventListener('click', consolidate);
+$('#consolidate-btn').addEventListener('click', () => runJob());
+
+/** Registrar o eliminar aportes/retiros desde la página (los usa la vista Aportes) */
+const actions = {
+  saveCashflows: (accion, movimientos) => runJob({
+    inputs: { accion, movimientos: JSON.stringify(movimientos) },
+    title: accion === 'agregar' ? `Registrando ${movimientos.length} movimiento(s)` : 'Eliminando movimiento',
+    sendLabel: 'Enviando movimientos a GitHub',
+  }),
+  busy: () => state.job,
+};
 
 syncThemeColor();
 const saved = sessionStorage.getItem(KEY);
